@@ -792,7 +792,7 @@ async def team_performance(user: dict = Depends(get_current_user)):
             "leads": total, "contacted": contacted, "converted": converted,
             "value": value, "conversion_rate": rate,
         })
-    out.sort(key=lambda x: x["converted"], reverse=True)
+    out.sort(key=lambda x: (x.get("value") or 0, x["converted"]), reverse=True)
     return out
 
 # ---------------------------------------------------------------------------
@@ -821,10 +821,14 @@ async def list_leads(
 
     if date_from or date_to:
         created_filter = {}
+        from datetime import datetime as _dt, timedelta as _td
+        _ist = lambda d, end=False: ((_dt.fromisoformat(d[:10]) + (_td(days=1) if end else _td(0))) - _td(hours=5, minutes=30)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        if date_from and not date_to:
+            date_to = date_from
         if date_from:
-            created_filter["$gte"] = date_from + "T00:00:00.000Z"
+            created_filter["$gte"] = _ist(date_from)
         if date_to:
-            created_filter["$lte"] = date_to + "T23:59:59.999Z"
+            created_filter["$lt"] = _ist(date_to, True)
         if created_filter:
             base["created_at"] = created_filter
 
@@ -2195,10 +2199,14 @@ async def get_exotel_calls(
         
     if date_from or date_to:
         created_filter = {}
+        from datetime import datetime as _dt, timedelta as _td
+        _ist = lambda d, end=False: ((_dt.fromisoformat(d[:10]) + (_td(days=1) if end else _td(0))) - _td(hours=5, minutes=30)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        if date_from and not date_to:
+            date_to = date_from
         if date_from:
-            created_filter["$gte"] = date_from + "T00:00:00.000Z"
+            created_filter["$gte"] = _ist(date_from)
         if date_to:
-            created_filter["$lte"] = date_to + "T23:59:59.999Z"
+            created_filter["$lt"] = _ist(date_to, True)
         if created_filter:
             q["created_at"] = created_filter
 

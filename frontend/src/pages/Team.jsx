@@ -447,7 +447,7 @@ export default function Team() {
       {isLoading ? <ListSkeleton count={4} /> : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 d1440:grid-cols-4">
           {data.filter((m, idx, arr) => arr.findIndex(x => (x.id || x.email || x.phone) === (m.id || m.email || m.phone)) === idx).map((m, i) => {
-            const rank = RANK[i];
+            const rank = (m.value || 0) > 0 ? RANK[i] : null;
             return (
               <motion.div key={m.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.05, 0.3) }}
                 data-testid={`team-card-${m.id}`}
