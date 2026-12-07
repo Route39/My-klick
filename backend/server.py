@@ -81,7 +81,7 @@ async def fill_branch(ids):
         if b:
             await db.leads.update_one({"id": l["id"]}, {"$set": {"branch": b}})
 
-def branch_q() -> dict:
+def _branch_only_q() -> dict:
     b = _BRANCH.get().lower()
     if not b:
         return {}
@@ -90,6 +90,50 @@ def branch_q() -> dict:
     if not ids:
         return {"branch": rx}
     return {"$or": [{"branch": rx}, {"branch": {"$in": ["", None]}, "assigned_to": {"$in": ids}}]}
+
+# ---- Global state filter: frontend sends "X-State: Tamil Nadu|Karnataka|none" (dashboard endpoints only) ----
+_STATE = contextvars.ContextVar("myklick_state", default="")
+_STATE_IDS = contextvars.ContextVar("myklick_state_ids", default=([], []))  # (staff ids of this state, staff ids of any state)
+
+@app.middleware("http")
+async def state_context(request, call_next):
+    _s = (request.headers.get("x-state") or "").strip()
+    if _s not in REGIONS and _s != "none":
+        _s = ""
+    _ids, _all = [], []
+    if _s:
+        try:
+            async for _u in db.users.find({}, {"_id": 0, "id": 1, "region": 1, "location": 1}):
+                _r = _u.get("region") or LOC_REGION.get((_u.get("location") or "").strip().lower())
+                if _r in REGIONS:
+                    _all.append(_u["id"])
+                    if _r == _s:
+                        _ids.append(_u["id"])
+        except Exception:
+            pass
+    t1 = _STATE.set(_s)
+    t2 = _STATE_IDS.set((_ids, _all))
+    try:
+        return await call_next(request)
+    finally:
+        _STATE.reset(t1)
+        _STATE_IDS.reset(t2)
+
+def _state_only_q() -> dict:
+    s = _STATE.get()
+    if not s:
+        return {}
+    ids, all_ids = _STATE_IDS.get()
+    if s == "none":
+        return {"assigned_to": {"$nin": all_ids}, "region": {"$in": ["", None]}}
+    return {"$or": [{"assigned_to": {"$in": ids}}, {"assigned_to": {"$nin": all_ids}, "region": s}]}
+
+def branch_q() -> dict:
+    """City (X-Branch) and/or state (X-State) filter as one Mongo condition."""
+    parts = [p for p in (_branch_only_q(), _state_only_q()) if p]
+    if not parts:
+        return {}
+    return parts[0] if len(parts) == 1 else {"$and": parts}
 api = APIRouter(prefix="/api")
 
 JWT_ALGORITHM = "HS256"

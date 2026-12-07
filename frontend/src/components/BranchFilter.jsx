@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { MapPin } from "lucide-react";
-import { BRANCH_KEY } from "@/lib/api";
+import { BRANCH_KEY, STATE_KEY } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export const BRANCHES = ["Bangalore", "Chennai", "Coimbatore", "Tiruppur"];
@@ -10,9 +10,19 @@ export const BRANCHES = ["Bangalore", "Chennai", "Coimbatore", "Tiruppur"];
 export function BranchFilter({ className }) {
   const qc = useQueryClient();
   const [branch, setBranch] = useState(() => { try { return localStorage.getItem(BRANCH_KEY) || ""; } catch (_) { return ""; } });
+  // If the state filter is used, reset this city filter to "All Branches"
+  useEffect(() => {
+    const onOther = (e) => { if (e.detail === "state") setBranch(""); };
+    window.addEventListener("myklick-filter-change", onOther);
+    return () => window.removeEventListener("myklick-filter-change", onOther);
+  }, []);
   const change = (v) => {
     setBranch(v);
     try { if (v) localStorage.setItem(BRANCH_KEY, v); else localStorage.removeItem(BRANCH_KEY); } catch (_) {}
+    if (v) { // picking a city clears the state filter
+      try { localStorage.removeItem(STATE_KEY); } catch (_) {}
+      window.dispatchEvent(new CustomEvent("myklick-filter-change", { detail: "branch" }));
+    }
     qc.invalidateQueries(); // refetch every page with the new branch
   };
   return (

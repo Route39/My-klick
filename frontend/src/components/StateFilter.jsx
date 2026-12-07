@@ -1,16 +1,26 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Map } from "lucide-react";
-import { STATE_KEY } from "@/lib/api";
+import { STATE_KEY, BRANCH_KEY } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 /** Global state filter (Tamil Nadu / Karnataka) in the top bar. */
 export function StateFilter({ className }) {
   const qc = useQueryClient();
   const [st, setSt] = useState(() => { try { return localStorage.getItem(STATE_KEY) || ""; } catch (_) { return ""; } });
+  // If the city filter is used, reset this state filter to "All States"
+  useEffect(() => {
+    const onOther = (e) => { if (e.detail === "branch") setSt(""); };
+    window.addEventListener("myklick-filter-change", onOther);
+    return () => window.removeEventListener("myklick-filter-change", onOther);
+  }, []);
   const change = (v) => {
     setSt(v);
     try { if (v) localStorage.setItem(STATE_KEY, v); else localStorage.removeItem(STATE_KEY); } catch (_) {}
+    if (v) { // picking a state clears the city filter
+      try { localStorage.removeItem(BRANCH_KEY); } catch (_) {}
+      window.dispatchEvent(new CustomEvent("myklick-filter-change", { detail: "state" }));
+    }
     qc.invalidateQueries();
   };
   return (

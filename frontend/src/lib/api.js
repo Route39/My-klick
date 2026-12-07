@@ -7,6 +7,8 @@ export const BRANCH_KEY = "myklick_branch";
 export const STATE_KEY = "myklick_state";
 // Pages that follow the global branch filter (Leads, Pipeline, Follow-ups, Customers, Dashboard)
 const BRANCH_PATHS = ["/leads", "/followups", "/customers", "/dashboard/stats", "/briefing"];
+// Dashboard endpoints that follow the global state filter (sent as X-State header)
+const STATE_PATHS = ["/followups", "/dashboard/stats", "/briefing"];
 
 const api = axios.create({ baseURL: API });
 
@@ -19,6 +21,7 @@ api.interceptors.request.use((config) => {
     if (b && (config.method || "get").toLowerCase() === "get" && BRANCH_PATHS.includes(path)) config.headers["X-Branch"] = b;
     const st = localStorage.getItem(STATE_KEY);
     if (st && (config.method || "get").toLowerCase() === "get" && path === "/leads") config.params = { ...(config.params || {}), region: st };
+    if (st && (config.method || "get").toLowerCase() === "get" && STATE_PATHS.includes(path)) config.headers["X-State"] = st;
   } catch (_) {}
   return config;
 });
